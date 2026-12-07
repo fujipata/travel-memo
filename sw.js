@@ -1,9 +1,13 @@
 // アプリ本体を変更するリリースでは、このバージョンも更新する。
-const VERSION = 'v27';
+const VERSION = 'v28';
 const BASE = new URL('./', self.location.href);
 const PREFIX = 'travel-memo:' + BASE.pathname + ':';
 const CACHE = PREFIX + VERSION;
-const ASSETS = ['index.html', 'offline.js'].map(path => new URL(path, BASE).href);
+const ASSETS = [
+  'index.html', 'offline.js', 'manifest.webmanifest',
+  'icons/apple-touch-icon-v28.png', 'icons/icon-192-v28.png',
+  'icons/icon-512-v28.png', 'icons/cat-pattern-v28.webp'
+].map(path => new URL(path, BASE).href);
 
 self.addEventListener('install', event => {
   // 全ファイルが揃わなければインストール失敗。既存版を継続する。
@@ -47,8 +51,8 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate' &&
       (url.pathname === BASE.pathname || url.pathname === BASE.pathname + 'index.html')) {
     asset = ASSETS[0];
-  } else if (url.pathname === BASE.pathname + 'offline.js') {
-    asset = ASSETS[1];
+  } else {
+    asset = ASSETS.find(href => new URL(href).pathname === url.pathname);
   }
   if (!asset) return;
   event.respondWith((async () => {
