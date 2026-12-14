@@ -50,7 +50,7 @@ const before=JSON.stringify(h.read());choose('','09:00');add(100,'invalid');asse
 choose('2025-02-30','09:00');add(100,'invalid');assert.equal(JSON.stringify(h.read()),before);
 past.children[1].children[0].children[0].children[0].onclick();assert.equal(h.groups().length,1);
 const old=[{category:'その他',amount:50,memo:'legacy',dateTime:'9/29 10:00'},{category:'その他',amount:20,memo:'unknown'}];
-const legacy=harness(old);assert.deepEqual(legacy.read(),old);assert(legacy.groups().every(g=>!g.open));
+const legacy=harness(old);assert.deepEqual(legacy.read().map(({id,revision,...e})=>e),old);assert(legacy.groups().every(g=>!g.open));
 const mixed=harness([...old,...saved]);assert.match(mixed.groups()[0].children[0].children[0].textContent,/2026/);
 assert.match(mixed.els['daily-totals'].children[0].textContent,/2026-10-01/);
 console.log('PASS: fresh current time; backdated date/time and grouping; weekday/totals; full cards; open-state retention; deletion; reload defaults; invalid dates; last-item deletion; legacy records unchanged.');

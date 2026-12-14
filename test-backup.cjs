@@ -31,6 +31,9 @@ function harness(records=fixtures, storage=new Map()) {
 function cards(h) {
  return h.els.list.children.flatMap(group => group.children[0].children[1].children);
 }
+// Existing fields remain unchanged; migrated IDs are included in all subsequent round trips.
+const migrated = JSON.parse(JSON.stringify(harness(fixtures).ctx.withLedgerIds(fixtures)));
+fixtures.splice(0, fixtures.length, ...migrated);
 // Subcategories must survive storage/export/restore without changing legacy records or totals.
 {
  const h=harness(), c=h.ctx;
@@ -75,7 +78,7 @@ function cards(h) {
  let h=harness(),c=h.ctx;
  const original=h.storage.get('expenses');
  const backup=c.makeBackup(fixtures);
- assert.equal(JSON.stringify(c.parseBackup(backup).records),JSON.stringify(fixtures.map(({category,amount,memo,date,dateTime})=>({category,amount,memo,...(date?{date}:{}),...(dateTime?{dateTime}:{})}))));
+ assert.equal(JSON.stringify(c.parseBackup(backup).records),JSON.stringify(fixtures));
  const csv=c.makeCsv(fixtures);
  assert(csv.startsWith('\uFEFF"日付"'));assert(csv.includes('"昼食,""定食""\nお茶"'));assert(csv.includes('"\'=1+1"'));assert(csv.includes('"金額（円）"'));assert(csv.includes('"年不明：09/30"'));assert(csv.includes('"日付不明"'));
  for(const s of ['+1','-1','@SUM(A1)','\t=1',' \n=1']) assert(c.csvCell(s).startsWith('"\''));

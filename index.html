@@ -363,6 +363,10 @@
   <label>メモ</label>
   <input type="text" id="memo" placeholder="例：昼食">
 
+  <label for="payment">支払方法</label>
+  <select id="payment"><option value="">未設定</option><option>現金</option><option>クレジットカード</option><option>電子マネー</option></select>
+  <label for="ledger-category">家計簿用支出分類</label>
+  <select id="ledger-category"><option value="">未設定</option><option>食料品</option><option>外食</option><option>交通費</option><option>自動車関連費</option><option>宿泊費</option><option>日用品</option><option>医療費</option><option>趣味・娯楽</option><option>交際費</option><option>その他</option></select>
   <label for="expense-date">日付</label>
   <input type="date" id="expense-date" required>
 
@@ -399,6 +403,10 @@
     <input type="number" id="edit-amount" min="0" step="any">
     <label for="edit-memo">メモ</label>
     <input type="text" id="edit-memo">
+  <label for="edit-payment">支払方法</label>
+  <select id="edit-payment"><option value="">未設定</option><option>現金</option><option>クレジットカード</option><option>電子マネー</option></select>
+  <label for="edit-ledger-category">家計簿用支出分類</label>
+  <select id="edit-ledger-category"><option value="">未設定</option><option>食料品</option><option>外食</option><option>交通費</option><option>自動車関連費</option><option>宿泊費</option><option>日用品</option><option>医療費</option><option>趣味・娯楽</option><option>交際費</option><option>その他</option></select>
     <label for="edit-date">日付</label>
     <input type="date" id="edit-date">
     <label for="edit-time">時刻</label>
@@ -419,6 +427,9 @@
 
   <section aria-labelledby="data-heading">
     <h2 id="data-heading">記録の保存・復元</h2>
+    <button type="button" onclick="exportRecords('ledger')">CSVを書き出す（暮らしの台帳）</button>
+    <label><input type="checkbox" id="ledger-include-confirmed">反映済みの現金支出も再出力する</label>
+    <p>通常は未反映・訂正が必要な現金支出を出力します。出力だけでは反映済みになりません。反映済み明細を現金以外に変更した場合はCSVに出ないため、固有IDを伝えて台帳側を訂正してください。ChatGPTで登録・訂正が完了した明細だけ「台帳登録完了を確認」を押してください。再出力時は固有IDで照合し、同じIDは追加せず訂正してください。</p>
     <button type="button" onclick="exportRecords('csv')">CSVを書き出す（集計用）</button>
     <button type="button" onclick="exportRecords('backup')">バックアップを保存する</button>
     <p>iPhoneでは共有画面の「ファイルに保存」を選んでください。CSVは表計算用、バックアップはこのアプリへの復元用です。</p>
@@ -445,6 +456,7 @@
   function saveTripName() {
     try {
       localStorage.setItem(TRIP_NAME_KEY, tripNameInput.value);
+      displayExpenses();
     } catch {
       setDataStatus("旅行名を端末に保存できませんでした。今回の書き出しには使用できます。");
     }
@@ -549,8 +561,8 @@
     const amount = Number(document.getElementById("amount").value);
     const memo = document.getElementById("memo").value;
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      alert("金額を入力してください");
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      alert("金額は1円以上の整数で入力してください");
       return;
     }
 
@@ -569,6 +581,8 @@
     // 新しい支出を記録に追加
     const next = [...expenses, {
       ...selectedClassification,
+      id: newExpenseId(), revision: 1, payment: document.getElementById("payment").value,
+      ledgerCategory: document.getElementById("ledger-category").value,
       amount: amount,
       memo: memo,
       date: date,
@@ -613,6 +627,8 @@
 
   function startEditExpense(expense) {
     editingExpense = expense;
+    document.getElementById("edit-payment").value = expense.payment || "";
+    fillEditOptions("edit-ledger-category", ["", "食料品", "外食", "交通費", "自動車関連費", "宿泊費", "日用品", "医療費", "趣味・娯楽", "交際費", "その他"], expense.ledgerCategory || "");
     fillEditOptions("edit-category", ["食事", "交通", "宿泊", "登山", "観光・参拝", "その他"], expense.category);
     updateEditSubcategories(expense.subcategory || "");
     document.getElementById("edit-amount").value = expense.amount;
@@ -633,11 +649,13 @@
       return;
     }
     const amount = Number(document.getElementById("edit-amount").value);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      alert("金額を入力してください");
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      alert("金額は1円以上の整数で入力してください");
       return;
     }
     const updated = {...editingExpense,
+      payment: document.getElementById("edit-payment").value,
+      ledgerCategory: document.getElementById("edit-ledger-category").value,
       category: document.getElementById("edit-category").value,
       amount, memo: document.getElementById("edit-memo").value};
     const subcategory = document.getElementById("edit-subcategory").value;
@@ -656,6 +674,7 @@
         month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"
       });
     }
+    if (ledgerFingerprint(updated) !== ledgerFingerprint(editingExpense)) updated.revision = (editingExpense.revision || 1) + 1;
     const next = expenses.map((expense, i) => i === index ? updated : expense);
     if (!saveExpenses(next)) return;
     document.getElementById("edit-dialog").close();
@@ -819,13 +838,13 @@
         (expense.dateTime ? expense.dateTime + "　" : "") +
         expense.category + (expense.subcategory ? " / " + expense.subcategory : "") + "　" +
         expense.amount.toLocaleString() + "円　" +
-        expense.memo;
+        expense.memo + "　" + (expense.payment || "支払方法未設定") + " / " + (expense.ledgerCategory || "家計簿分類未設定") + "　" + ledgerStatus(expense) + "　ID: " + (expense.id || "未保存") + " / 版 " + (expense.revision || 1);
 const deleteButton = document.createElement("button");
 deleteButton.textContent = "削除";
 deleteButton.className = "delete-button";
 
 deleteButton.onclick = function() {
-  if (!confirm("削除しますか？")) return;
+  if (!confirm(expense.ledgerConfirmed ? "台帳の登録は削除されません。台帳側も確認してから削除しますか？" : "削除しますか？")) return;
   saveExpenses(expenses.filter((_, itemIndex) => itemIndex !== index));
 };
 
@@ -838,6 +857,11 @@ editButton.className = "edit-button";
 editButton.type = "button";
 editButton.onclick = () => startEditExpense(expense);
 actions.appendChild(editButton);
+const ledgerButton = document.createElement("button");
+ledgerButton.type = "button";
+ledgerButton.textContent = isLedgerConfirmed(expense) ? "反映済みを取り消す" : "台帳登録完了を確認";
+ledgerButton.onclick = () => confirmLedger(expense);
+actions.appendChild(ledgerButton);
 item.appendChild(actions);
 
       if (!dayRecords.has(day)) dayRecords.set(day, []);
@@ -943,6 +967,58 @@ item.appendChild(actions);
     return true;
   }
 
+
+  function newExpenseId() {
+    return globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : "expense-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  }
+  function withLedgerIds(records, tripName = tripNameInput.value) {
+    const counts = new Map();
+    const used = new Set(records.map(e => e.id).filter(Boolean));
+    return records.map(e => {
+      if (e.id) return e;
+      const text = JSON.stringify([tripName, e.date || "", e.dateTime || "", e.category, e.subcategory || "", e.amount, e.memo]);
+      let a = 2166136261, b = 5381;
+      for (const ch of text) { a = Math.imul(a ^ ch.charCodeAt(0), 16777619); b = Math.imul(b, 33) ^ ch.charCodeAt(0); }
+      const key = (a >>> 0).toString(16) + "-" + (b >>> 0).toString(16);
+      let n = (counts.get(key) || 0) + 1;
+      while (used.has("legacy-" + key + "-" + n)) n++;
+      counts.set(key, n); used.add("legacy-" + key + "-" + n);
+      return {...e, id: "legacy-" + key + "-" + n, revision: 1};
+    });
+  }
+  function ensureLedgerIds() {
+    const next = withLedgerIds(expenses);
+    if (next.some((e, i) => e !== expenses[i])) return saveExpenses(next);
+    return true;
+  }
+  function ledgerFingerprint(e) {
+    return JSON.stringify([e.date || "", e.dateTime || "", e.memo, e.amount, e.ledgerCategory || "", e.payment || "", e.tripName ?? tripNameInput.value, e.category, e.subcategory || ""]);
+  }
+  function isLedgerConfirmed(e) { return !!e.ledgerConfirmed && e.ledgerConfirmed === ledgerFingerprint(e); }
+  function ledgerStatus(e) {
+    if (isLedgerConfirmed(e)) return "台帳反映済み";
+    if (e.ledgerConfirmed) return "訂正要確認（台帳に旧内容あり）";
+    return e.ledgerExported ? "未反映（出力履歴あり）" : "未反映";
+  }
+  function validLedgerRecord(e) {
+    const d = new Date((e.date || "") + "T00:00:00Z");
+    return /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") && Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === e.date && Number.isSafeInteger(e.amount) && e.amount > 0 && !!e.ledgerCategory;
+  }
+  function confirmLedger(e) {
+    if (!ensureLedgerIds()) return;
+    if (!isLedgerConfirmed(e) && (!validLedgerRecord(e) || (e.payment !== "現金" && !e.ledgerConfirmed))) { alert("現金・日付・金額・家計簿分類を確認してください。"); return; }
+    if (!confirm(isLedgerConfirmed(e) ? "反映済みを取り消しますか？台帳の登録自体は変更されません。" : "この明細の登録・訂正が暮らしの台帳で完了したことを確認しましたか？")) return;
+    const updated = {...e};
+    if (isLedgerConfirmed(e)) { delete updated.ledgerConfirmed; delete updated.ledgerConfirmedAt; }
+    else { updated.ledgerConfirmed = ledgerFingerprint(e); updated.ledgerConfirmedAt = new Date().toISOString(); }
+    saveExpenses(expenses.map(item => item.id === e.id ? updated : item));
+  }
+  function makeLedgerCsv(records) {
+    const rows = [["日付", "店舗/内容", "金額（円）", "分類", "支払方法", "固有ID", "旅行名", "旅行分類", "小分類", "明細版", "台帳反映状況", "処理上の注意"].map(v => csvCell(v)).join(",")];
+    records.forEach(e => rows.push([e.date, e.memo, e.amount, e.ledgerCategory, e.payment, e.id, e.tripName ?? tripNameInput.value, e.category, e.subcategory, e.revision || 1, ledgerStatus(e), "固有IDで照合。同一IDは重複追加せず内容を比較し訂正"].map(v => csvCell(v)).join(",")));
+    return "\uFEFF" + rows.join("\r\n") + "\r\n";
+  }
+
   function fileStamp() {
     const now = new Date();
     return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") +
@@ -972,13 +1048,22 @@ item.appendChild(actions);
   }
 
   async function exportRecords(kind) {
-    const isCsv = kind === "csv";
+    const isLedger = kind === "ledger";
+    const isCsv = kind === "csv" || isLedger;
+    let ledgerRecords = [];
+    if (isLedger) {
+      if (!ensureLedgerIds()) return;
+      ledgerRecords = expenses.filter(e => e.payment === "現金" && (document.getElementById("ledger-include-confirmed").checked || !isLedgerConfirmed(e)));
+      if (!ledgerRecords.length) { setDataStatus("出力対象の現金支出がありません。"); return; }
+      if (ledgerRecords.some(e => !validLedgerRecord(e))) { alert("現金支出の日付（年を含む）・家計簿分類・円整数の金額を確認してください。未確認の記録があるため出力を中止しました。"); return; }
+    }
+    const exportedSnapshots = new Map(ledgerRecords.map(e => [e.id, ledgerFingerprint(e)]));
     const tripName = tripNameInput.value.trim()
       .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")
       .replace(/^[. ]+|[. ]+$/g, "");
     const prefix = tripName || "travel-memo";
-    const file = new File([isCsv ? makeCsv(expenses) : makeBackup(expenses)],
-      prefix + "-" + fileStamp() + (isCsv ? ".csv" : ".json"),
+    const file = new File([isLedger ? makeLedgerCsv(ledgerRecords) : isCsv ? makeCsv(expenses) : makeBackup(expenses)],
+      prefix + (isLedger ? "-暮らしの台帳" : "") + "-" + fileStamp() + (isCsv ? ".csv" : ".json"),
       {type: isCsv ? "text/csv;charset=utf-8" : "application/json"});
     try {
       // Only Mac backups change policy; iPadOS can report MacIntel, so exclude it.
@@ -1006,6 +1091,10 @@ item.appendChild(actions);
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         setDataStatus("書き出しを開始しました。ダウンロード先にファイルがあることを確認してください。");
+      }
+      if (isLedger) {
+        const next = expenses.map(e => exportedSnapshots.has(e.id) ? {...e, ledgerExported: exportedSnapshots.get(e.id), ledgerExportedAt: new Date().toISOString()} : e);
+        if (saveExpenses(next)) setDataStatus("現金支出" + ledgerRecords.length + "件の書き出しを開始しました。保存先を確認し、ChatGPTへ渡してください。台帳は未登録のままです。");
       }
     } catch (error) {
       setDataStatus(error.name === "AbortError" ? "書き出しをキャンセルしました。記録は変更していません。" :
@@ -1046,9 +1135,21 @@ item.appendChild(actions);
         clean.date = item.date;
       }
       if (item.dateTime !== undefined) clean.dateTime = item.dateTime;
+      for (const key of ["id", "payment", "ledgerCategory", "tripName", "ledgerExported", "ledgerExportedAt", "ledgerConfirmed", "ledgerConfirmedAt"]) {
+        if (item[key] !== undefined) {
+          if (typeof item[key] !== "string" || item[key].length > 200000) throw new Error("台帳管理情報が正しくありません。");
+          clean[key] = item[key];
+        }
+      }
+      if (item.revision !== undefined) {
+        if (!Number.isSafeInteger(item.revision) || item.revision < 1) throw new Error("明細版が正しくありません。");
+        clean.revision = item.revision;
+      }
       return clean;
     });
-    return {records, tripName: data.tripName};
+    const ids = records.map(e => e.id).filter(Boolean);
+    if (new Set(ids).size !== ids.length) throw new Error("固有IDが重複しています。復元を中止しました。");
+    return {records: withLedgerIds(records, data.tripName || ""), tripName: data.tripName};
   }
 
   function cancelRestore() {
@@ -1147,6 +1248,7 @@ item.appendChild(actions);
   }
 
   // アプリを開いたときに保存済みデータを表示
+  ensureLedgerIds();
   displayExpenses();
 </script>
 
