@@ -39,7 +39,7 @@ assert.equal(els['edit-subcategory'].value,'外食');
 set('amount','2500');set('memo','修正');set('category','交通');ctx.updateEditSubcategories();set('subcategory','駐車場');
 set('date','2026-10-02');set('time','08:30');ctx.updateExpense();
 assert.equal(read().length,2);
-const {id,revision,payment,ledgerCategory,...originalFields}=read()[0]; assert(id); assert.equal(revision,2); assert.deepEqual(originalFields,{category:'交通',subcategory:'駐車場',amount:2500,memo:'修正',date:'2026-10-02',dateTime:'10/2 08:30'});
+const {id,revision,payment,...originalFields}=read()[0]; assert(id); assert.equal(revision,2); assert.deepEqual(originalFields,{category:'交通',subcategory:'駐車場',amount:2500,memo:'修正',date:'2026-10-02',dateTime:'10/2 08:30'});
 assert.equal(els.total.textContent,'合計：2,550円');
 assert(els['category-totals'].children.some(e=>e.children[0].children[0].children.map(span=>span.textContent).join('')==='交通2,500円'));
 assert.equal(els['edit-dialog'].open,false);

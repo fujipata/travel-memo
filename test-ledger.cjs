@@ -40,13 +40,17 @@ function cards(h) {
  assert.equal(new Set(c.withLedgerIds([old[0],old[0]]).map(e=>e.id)).size,2);
  assert.equal(c.withLedgerIds(old)[0].id,migrated[0].id);
  await c.exportRecords('ledger'); assert.equal(h.shared.length,0);
- const cash={...migrated[0],payment:'現金',ledgerCategory:'外食',tripName:'北海道'};
+ const cash={...migrated[0],payment:'現金',tripName:'北海道'};
  const records=[cash,...['クレジットカード','電子マネー',''].map((payment,i)=>({...cash,id:'other-'+i,payment}))];
  c.saveExpenses(records); await c.exportRecords('ledger'); assert.equal(h.shared.length,1);
  let file=h.shared[0].files[0], bytes=new Uint8Array(await file.arrayBuffer());
  assert.deepEqual([...bytes.slice(0,3)],[239,187,191]);
- let csv=await file.text(); assert(csv.includes('店,""昼食""\nお茶')); assert(csv.includes(cash.id)); assert(!csv.includes('other-'));
+ let csv=await file.text(); assert(csv.includes('店,""昼食""\nお茶')); assert(csv.includes(cash.id)); assert(csv.includes('"未判定"')); assert(csv.includes('内容・旅行分類・小分類からChatGPT')); assert(!source.includes('id="ledger-category"')); assert(!source.includes('id="edit-ledger-category"')); assert(!csv.includes('other-'));
  assert.equal(read()[0].ledgerConfirmed,undefined); assert(read()[0].ledgerExported);
+ // Previously chosen classifications remain in backups without controlling CSV output.
+ const prior={...read()[0],ledgerCategory:'外食'};
+ assert.equal(c.parseBackup(c.makeBackup([prior])).records[0].ledgerCategory,'外食');
+ assert(c.makeLedgerCsv([prior]).includes('"未判定"'));
  // Repeat exports preserve identity and do not acknowledge ledger registration.
  await c.exportRecords('ledger'); assert.equal(h.shared.length,2); assert.equal(read()[0].id,cash.id);
  c.confirmLedger(read()[0]); assert(c.isLedgerConfirmed(read()[0]));
