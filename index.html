@@ -424,14 +424,10 @@
   <section aria-labelledby="data-heading">
     <h2 id="data-heading">記録の保存・復元</h2>
     <button type="button" onclick="exportRecords('ledger')">CSVを書き出す（暮らしの台帳）</button>
-    <p>旅行終了後に現金支出をまとめて出力し、ChatGPTへ渡して暮らしの台帳に取り込んでください。</p>
     <button type="button" onclick="exportRecords('csv')">CSVを書き出す（集計用）</button>
     <button type="button" onclick="exportRecords('backup')">バックアップを保存する</button>
-    <p>iPhoneでは共有画面の「ファイルに保存」を選んでください。CSVは表計算用、バックアップはこのアプリへの復元用です。</p>
-    <p>ファイルには支出とメモが含まれます。保存できたことを「ファイル」アプリで確認してください。</p>
     <label for="restore-file">バックアップから復元（JSONファイル）</label>
     <input id="restore-file" type="file" accept=".json,application/json">
-    <p>復元は現在の記録を置き換えます。先に今の記録もバックアップしてください。CSVからの復元には対応していません。</p>
     <div id="restore-preview" hidden>
       <p id="restore-summary"></p>
       <button type="button" onclick="applyRestore()">この内容で置き換える</button>
