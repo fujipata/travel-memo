@@ -352,6 +352,8 @@
     <input id="trip-name" type="text" maxlength="60" placeholder="例：北海道旅行" autocomplete="off">
     <button id="clear-trip-name" type="button" aria-label="旅行名をクリア">クリア</button>
   </div>
+  <label for="payment">支払方法</label>
+  <select id="payment"><option value="">未設定</option><option>現金</option><option>クレジットカード</option><option>電子マネー</option></select>
   <fieldset class="expense-classification">
     <legend>小分類</legend>
     <div id="expense-classification"></div>
@@ -363,8 +365,6 @@
   <label>メモ</label>
   <input type="text" id="memo" placeholder="例：昼食">
 
-  <label for="payment">支払方法</label>
-  <select id="payment"><option value="">未設定</option><option>現金</option><option>クレジットカード</option><option>電子マネー</option></select>
   <label for="expense-date">日付</label>
   <input type="date" id="expense-date" required>
 
@@ -424,8 +424,6 @@
   <section aria-labelledby="data-heading">
     <h2 id="data-heading">記録の保存・復元</h2>
     <button type="button" onclick="exportRecords('ledger')">CSVを書き出す（暮らしの台帳）</button>
-    <label><input type="checkbox" id="ledger-include-confirmed">反映済みの現金支出も再出力する</label>
-    <p>家計簿の分類はCSVを渡した際にChatGPTが内容から判定します。判断が難しいものは「未判定」として取り込み、暮らしの台帳の明細で修正・確定してください。通常は未反映・訂正が必要な現金支出を出力します。出力だけでは反映済みになりません。反映済み明細を現金以外に変更した場合はCSVに出ないため、固有IDを伝えて台帳側を訂正してください。ChatGPTで登録・訂正が完了した明細だけ「台帳登録完了を確認」を押してください。再出力時は固有IDで照合し、同じIDは追加せず訂正してください。</p>
     <button type="button" onclick="exportRecords('csv')">CSVを書き出す（集計用）</button>
     <button type="button" onclick="exportRecords('backup')">バックアップを保存する</button>
     <p>iPhoneでは共有画面の「ファイルに保存」を選んでください。CSVは表計算用、バックアップはこのアプリへの復元用です。</p>
@@ -1046,7 +1044,7 @@ item.appendChild(actions);
     let ledgerRecords = [];
     if (isLedger) {
       if (!ensureLedgerIds()) return;
-      ledgerRecords = expenses.filter(e => e.payment === "現金" && (document.getElementById("ledger-include-confirmed").checked || !isLedgerConfirmed(e)));
+      ledgerRecords = expenses.filter(e => e.payment === "現金");
       if (!ledgerRecords.length) { setDataStatus("出力対象の現金支出がありません。"); return; }
       if (ledgerRecords.some(e => !validLedgerRecord(e))) { alert("現金支出の日付（年を含む）・円整数の金額を確認してください。未確認の記録があるため出力を中止しました。"); return; }
     }

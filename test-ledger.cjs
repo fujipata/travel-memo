@@ -54,9 +54,15 @@ function cards(h) {
  // Repeat exports preserve identity and do not acknowledge ledger registration.
  await c.exportRecords('ledger'); assert.equal(h.shared.length,2); assert.equal(read()[0].id,cash.id);
  c.confirmLedger(read()[0]); assert(c.isLedgerConfirmed(read()[0]));
- await c.exportRecords('ledger'); assert.equal(h.shared.length,2);
- h.els['ledger-include-confirmed'].checked=true; await c.exportRecords('ledger'); assert.equal(h.shared.length,3);
- h.els['ledger-include-confirmed'].checked=false;
+ await c.exportRecords('ledger'); assert.equal(h.shared.length,3);
+ assert((await h.shared[2].files[0].text()).includes(cash.id));
+ assert(c.isLedgerConfirmed(read()[0]));
+ assert(!source.includes('ledger-include-confirmed'));
+ const html=readFileSync(join(__dirname,'index.html'),'utf8');
+ assert(html.indexOf('id="trip-name"') < html.indexOf('id="payment"'));
+ assert(html.indexOf('id="payment"') < html.indexOf('id="expense-classification"'));
+ assert(!html.includes('反映済みの現金支出も再出力する'));
+ assert(!html.includes('<p>家計簿の分類はCSVを渡した際'));
  c.startEditExpense(vm.runInContext('expenses[0]',c));
  h.els['edit-amount'].value='1300'; c.updateExpense();
  assert.equal(read()[0].id,cash.id); assert.equal(read()[0].revision,2); assert(!c.isLedgerConfirmed(read()[0])); assert.match(c.ledgerStatus(read()[0]),/訂正/);
